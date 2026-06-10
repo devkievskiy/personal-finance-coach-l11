@@ -1,0 +1,94 @@
+digraph PersonalFinanceCoach {
+  rankdir=TB;
+  bgcolor="white";
+  labelloc="t";
+  fontname="Helvetica-Bold";
+  fontsize=22;
+  label="Personal Finance Coach — Multi-Agent vs Single-Agent Architecture";
+  node [fontname="Helvetica", fontsize=11, style="filled", penwidth=1.2];
+  edge [fontname="Helvetica", fontsize=9, color="#555555"];
+  nodesep=0.45;
+  ranksep=0.65;
+
+  /* ---------- Client / UI ---------- */
+  user   [label="User", shape=oval, fillcolor="#E8EAF6", color="#3949AB"];
+  ui     [label="Streamlit UI\n(chat · Trace view · Eval tab\n· arch selector crew/baseline)",
+          shape=box, style="filled,rounded", fillcolor="#C5CAE9", color="#3949AB"];
+
+  /* ---------- API ---------- */
+  api    [label="FastAPI  /chat?arch=crew|baseline\n(+ session memory for multi-turn)",
+          shape=box, style="filled,rounded", fillcolor="#B3E5FC", color="#0277BD"];
+
+  /* ---------- Architectures (the two things being compared) ---------- */
+  subgraph cluster_baseline {
+    label="BASELINE  (single agent)";
+    fontname="Helvetica-Bold"; color="#EF6C00"; style="rounded,filled"; fillcolor="#FFF3E0";
+    base [label="Single Agent\nplain tool-use loop\n(no framework)",
+          shape=box, style="filled,rounded", fillcolor="#FFE0B2", color="#EF6C00"];
+  }
+
+  subgraph cluster_crew {
+    label="CREW  (LangGraph, ≥ 3 agents)";
+    fontname="Helvetica-Bold"; color="#2E7D32"; style="rounded,filled"; fillcolor="#E8F5E9";
+    coord    [label="Coordinator\nclassify + route + context",
+              shape=box, style="filled,rounded", fillcolor="#C8E6C9", color="#2E7D32"];
+    analyst  [label="Data Analyst\nruns query tools → numbers",
+              shape=box, style="filled,rounded", fillcolor="#C8E6C9", color="#2E7D32"];
+    advisor  [label="Savings Advisor\nnumbers → actionable advice",
+              shape=box, style="filled,rounded", fillcolor="#C8E6C9", color="#2E7D32"];
+    safety   [label="Safety / Guard\nfraud → escalate · off-topic → decline",
+              shape=box, style="filled,rounded", fillcolor="#C8E6C9", color="#2E7D32"];
+    coord -> analyst;
+    coord -> advisor;
+    coord -> safety;
+    advisor -> analyst [style=dashed, label="needs\nnumbers"];
+  }
+
+  /* ---------- Shared tools + data ---------- */
+  subgraph cluster_tools {
+    label="SHARED TOOLS  (only source of numbers)";
+    fontname="Helvetica-Bold"; color="#6A1B9A"; style="rounded,filled"; fillcolor="#F3E5F5";
+    tools [label="Query tools\nspending_by_category · by_merchant\ntransactions_in_range · list_subscriptions\ncompare_periods · recent_transactions",
+           shape=box, style="filled,rounded", fillcolor="#E1BEE7", color="#6A1B9A"];
+  }
+  db   [label="SQLite\n(transactions)", shape=cylinder, fillcolor="#D7CCC8", color="#5D4037"];
+  csv  [label="transactions.csv\n843 rows · 12 months", shape=note, fillcolor="#EFEBE9", color="#5D4037"];
+
+  /* ---------- External LLM ---------- */
+  llm  [label="OpenRouter\nHaiku = cheap roles\nSonnet = hard advice/synthesis",
+        shape=box, style="filled,rounded", fillcolor="#FFE082", color="#FF8F00"];
+
+  /* ---------- Observability + Eval ---------- */
+  subgraph cluster_obs {
+    label="OBSERVABILITY + EVAL";
+    fontname="Helvetica-Bold"; color="#C2185B"; style="rounded,filled"; fillcolor="#FCE4EC";
+    langsmith [label="LangSmith\ntraces · latency · cost · tokens",
+               shape=box, style="filled,rounded", fillcolor="#F8BBD0", color="#C2185B"];
+    golden    [label="Golden set\n15+ tasks", shape=note, fillcolor="#F8BBD0", color="#C2185B"];
+    exp       [label="Experiments\ncrew vs baseline\n+ custom evaluators\n(success · tool acc · groundedness)",
+               shape=box, style="filled,rounded", fillcolor="#F8BBD0", color="#C2185B"];
+    golden -> exp;
+  }
+
+  /* ---------- Primary request flow ---------- */
+  user -> ui;
+  ui   -> api [label="question + arch"];
+  api  -> base  [label="arch=baseline", color="#EF6C00", fontcolor="#EF6C00"];
+  api  -> coord [label="arch=crew", color="#2E7D32", fontcolor="#2E7D32"];
+
+  /* ---------- Both architectures use the same tools ---------- */
+  base    -> tools;
+  analyst -> tools;
+  tools   -> db;
+  csv     -> db [label="load", style=dashed];
+
+  /* ---------- LLM calls ---------- */
+  base    -> llm [style=dashed, label="LLM"];
+  coord   -> llm [style=dashed];
+  advisor -> llm [style=dashed];
+
+  /* ---------- Observability (cross-cutting, dashed) ---------- */
+  base  -> langsmith [style=dotted, color="#C2185B", label="trace"];
+  coord -> langsmith [style=dotted, color="#C2185B", constraint=false, label="trace"];
+  exp   -> api       [style=dotted, color="#C2185B", constraint=false, label="runs both"];
+}

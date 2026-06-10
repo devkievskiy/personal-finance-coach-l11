@@ -1,0 +1,13 @@
+# Secrets
+.env
+
+# Generated artifacts
+data/finance.db
+__pycache__/
+*.pyc
+uvicorn.log
+*.pid
+.DS_Store
+
+# Local tooling
+.venv/
